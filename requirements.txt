@@ -1,0 +1,28 @@
+# Manara-3B: Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core ML Libraries
+torch>=2.1.0
+transformers>=4.40.0
+datasets>=2.18.0
+accelerate>=0.29.0
+peft>=0.10.0
+trl>=0.8.6
+bitsandbytes>=0.43.0
+
+# Unsloth (Recommended for 2x faster training)
+# Install separately: pip install unsloth
+# See: https://github.com/unslothai/unsloth
+
+# API & Data Generation
+openai>=1.14.0
+tqdm>=4.66.0
+pyyaml>=6.0.1
+
+# Evaluation & Analysis
+scikit-learn>=1.4.0
+pandas>=2.2.0
+numpy>=1.26.0
+
+# Logging & Utilities
+wandb>=0.16.0  # Optional: for experiment tracking

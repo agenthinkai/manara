@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Environments
+.env
+.venv
+venv/
+ENV/
+env/
+
+# Data & Logs
+/data/raw/
+/data/processed/
+/logs/
+
+# Model Weights
+/model_weights/
+
+# IDE / Editor specific
+.vscode/
+.idea/
+*.swp
+*.swo

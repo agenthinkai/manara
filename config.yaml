@@ -1,0 +1,72 @@
+# ==============================================================================
+# Manara-3B: Central Configuration File
+# ==============================================================================
+# This file controls all three pipeline stages: Data Distillation, Fine-Tuning,
+# and Self-Reflective Guardrails.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Step 1: Data Distillation (Teacher Phase)
+# ------------------------------------------------------------------------------
+distillation:
+  # Jais API endpoint (OpenAI-compatible)
+  api_base_url: "https://api.inceptioniai.org/v1"
+  # Teacher model to use for synthetic data generation
+  teacher_model: "jais-13b-chat"
+  # Total number of instruction-response pairs to generate
+  num_pairs: 50000
+  # Number of pairs per API call batch
+  batch_size: 10
+  # Save a checkpoint every N pairs
+  checkpoint_every: 500
+  # Output directory for raw generated data
+  output_dir: "data/processed"
+  # API retry settings
+  max_retries: 3
+  retry_delay_seconds: 2.0
+
+# ------------------------------------------------------------------------------
+# Step 2: Fine-Tuning (Student Phase)
+# ------------------------------------------------------------------------------
+fine_tuning:
+  # Base model to fine-tune (Jais-3B or Mistral-3B with Arabic adapter)
+  base_model: "inceptionai/jais-13b-chat"
+  # Maximum sequence length for training
+  max_seq_length: 2048
+  # Training hyperparameters
+  learning_rate: 2.0e-4
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 4
+  num_train_epochs: 3
+  warmup_steps: 100
+  weight_decay: 0.01
+  lr_scheduler_type: "cosine"
+  # LoRA configuration
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.0  # 0.0 is optimized for Unsloth
+  # Quantization
+  load_in_4bit: true
+  # Checkpointing
+  save_steps: 200
+  eval_steps: 200
+  save_total_limit: 3
+  # Output
+  output_dir: "model_weights"
+
+# ------------------------------------------------------------------------------
+# Step 3: Self-Reflective Guardrails (Critic Phase)
+# ------------------------------------------------------------------------------
+guardrails:
+  # Directory for guardrail logs and self-correction events
+  log_dir: "logs"
+  # Path for the self-correction JSONL log
+  correction_log_file: "logs/self_corrections.jsonl"
+  # Number of active guardrails
+  num_guardrails: 12
+  # Severity levels that cause a response to be flagged as non-compliant
+  critical_severities:
+    - "critical"
+  # Whether to attempt automatic regeneration on critical violation
+  auto_regenerate_on_critical: false

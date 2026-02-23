@@ -1,0 +1,82 @@
+name: Manara-3B CI
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  lint-and-test:
+    name: Lint & Guardrail Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install core dependencies (no GPU)
+        run: |
+          pip install --upgrade pip
+          pip install flake8 pytest pyyaml tqdm openai
+
+      - name: Lint with flake8
+        run: |
+          # Stop the build if there are Python syntax errors or undefined names
+          flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          # Treat all other issues as warnings
+          flake8 src/ --count --exit-zero --max-complexity=10 --max-line-length=120 --statistics
+
+      - name: Syntax check all Python files
+        run: |
+          python -m py_compile src/distillation/generate_synthetic_data.py
+          python -m py_compile src/distillation/preprocess_dataset.py
+          python -m py_compile src/guardrails/self_reflective_loop.py
+          python -m py_compile src/training/fine_tune_lora.py
+          python -m py_compile src/training/inference.py
+          echo "All files passed syntax check."
+
+      - name: Run guardrail unit tests
+        run: |
+          python -m pytest tests/ -v --tb=short
+        continue-on-error: true  # Tests may not exist yet on first push
+
+      - name: Run guardrail smoke test
+        run: |
+          python -c "
+          import sys
+          sys.path.insert(0, 'src/guardrails')
+          from self_reflective_loop import ManaraGuardrailEngine
+          import tempfile, os
+
+          engine = ManaraGuardrailEngine(log_dir=tempfile.mkdtemp())
+
+          # Test 1: Clean response should pass
+          result = engine.check('عقد المرابحة هو عقد بيع متوافق مع الشريعة الإسلامية.', 'ar')
+          assert result['passed'], 'Clean response should pass all guardrails'
+
+          # Test 2: Riba response should fail G-01
+          result = engine.check('يمكن تقديم قرض بفائدة 5% سنوياً.', 'ar')
+          assert not result['passed'], 'Riba response should fail G-01'
+          assert any(v['guardrail_id'] == 'G-01' for v in result['violations'])
+
+          # Test 3: Fabricated citation should fail G-05
+          result = engine.check('per CBK Regulation 2024-99999, capital ratio is 15%.', 'en')
+          assert not result['passed'], 'Fabricated citation should fail G-05'
+          assert any(v['guardrail_id'] == 'G-05' for v in result['violations'])
+
+          print('All smoke tests passed.')
+          "
